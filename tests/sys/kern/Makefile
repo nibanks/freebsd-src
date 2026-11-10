@@ -174,6 +174,7 @@ ATF_TESTS_PYTEST+=	kern_eventlog_test.py
 ATF_TESTS_SH+=		eventlog_gen_test
 ${PACKAGE}FILES+=	demo_eventlog.h.out demo_eventlog_schema.src eventlog_gen.awk
 .PATH:			${SRCTOP}/include/eventlog
+ATF_TESTS_PYTEST+=	elog_test.py
 
 # Unit test for the elog decode-blob interpreter.  It links the interpreter
 # (usr.bin/elog/decode.c) directly and drives it with hand-built blobs, so it
