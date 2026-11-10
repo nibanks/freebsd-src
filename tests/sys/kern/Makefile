@@ -25,6 +25,10 @@ ATF_TESTS_C+=	kexec_test
 TEST_METADATA.kexec_test+= is_exclusive="true"
 .endif
 PLAIN_TESTS_C+=	execve_overflow
+ATF_TESTS_C+=	eventlog_user_provider_test
+TEST_METADATA.eventlog_user_provider_test+=	required_user="root"
+TEST_METADATA.eventlog_user_provider_test+=	timeout="60"
+LIBADD.eventlog_user_provider_test+=	pthread
 ATF_TESTS_C+=	exterr_test
 ATF_TESTS_C+=	fdgrowtable_test
 ATF_TESTS_C+=	getdirentries_test
@@ -170,6 +174,18 @@ ATF_TESTS_PYTEST+=	kern_eventlog_test.py
 ATF_TESTS_SH+=		eventlog_gen_test
 ${PACKAGE}FILES+=	demo_eventlog.h.out demo_eventlog_schema.src eventlog_gen.awk
 .PATH:			${SRCTOP}/include/eventlog
+
+# Unit test for the elog decode-blob interpreter.  It links the interpreter
+# (usr.bin/elog/decode.c) directly and drives it with hand-built blobs, so it
+# needs that source dir on .PATH and both the sys headers (decode-blob format)
+# and the elog dir (decode.h) on the include path.
+ATF_TESTS_C+=		decode_test
+SRCS.decode_test=	decode_test.c decode.c
+CFLAGS.decode_test+=	-I${SRCTOP}/sys -I${SRCTOP}/usr.bin/elog
+.PATH:			${SRCTOP}/usr.bin/elog
+
+ATF_TESTS_SH+=		eventlog_schema_compat_test
+${PACKAGE}FILES+=	eventlog_schema_compat.pl
 
 WARNS?=	3
 

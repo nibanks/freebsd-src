@@ -1,0 +1,12 @@
+libdir=@libdir@
+includedir=@includedir@
+datadir=@datadir@
+eventlog_gen=${datadir}/eventlog/eventlog_gen.awk
+eventlog_schema_compat=${datadir}/eventlog/eventlog_schema_compat.pl
+
+Name: libeventlog
+Description: user-space eventlog producer library
+Version: @VERSION@
+Libs: -L${libdir} -leventlog
+Libs.private: -lpthread
+Cflags: -I${includedir}
