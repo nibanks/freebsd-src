@@ -1,0 +1,243 @@
+.\"-
+.\" Copyright (c) 2026 Netflix, Inc.
+.\"
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\"
+.Dd December 11, 2026
+.Dt EVENTLOG_SCHEMA 5
+.Os
+.Sh NAME
+.Nm eventlog_schema
+.Nd eventlog provider schema format
+.Sh SYNOPSIS
+.Ao Ar provider Ac Ns Pa _eventlog_schema.src
+.Sh DESCRIPTION
+A schema describes the events of one
+.Xr eventlog 9
+provider: their identifiers, levels, keywords and payload layouts.
+.Pa eventlog_gen.awk
+compiles it into the producer header
+.Ao Ar provider Ac Ns Pa _eventlog.h ,
+which defines a packed payload structure for each
+.Ic STRUCT ,
+constants for each keyword, enum and flag value and event identifier,
+and for each event
+.Ar provider Ns Dv _EVENTLOG_ Ns Ar EVENT Ns Dv _ENABLED() ,
+.Dv _LOG()
+and
+.Dv _LOG_ALWAYS()
+macros.
+The header also embeds the schema as a decode blob, see
+.In sys/eventlog_decode.h ,
+which consumers such as
+.Xr elog 1
+use to decode captured events.
+.Pp
+Run the generator as
+.Bd -literal -offset indent
+awk -f /usr/share/eventlog/eventlog_gen.awk schema -h [-o outfile]
+.Ed
+.Pp
+The header is written to
+.Ar outfile ,
+or to
+.Ao Ar provider Ac Ns Pa _eventlog.h
+in the directory named by the
+.Va outdir
+awk variable
+.Pq Fl v Ar outdir Ns = Ns Ar dir ,
+or in the current directory.
+.Ss Syntax
+A directive starts in the first column and its arguments are separated by
+white space.
+An indented line continues the directive above it.
+Blank lines and lines whose first non-blank characters are
+.Ql # ,
+.Ql // ,
+.Ql /*
+or
+.Ql *
+are comments.
+Numbers are decimal or hexadecimal with a
+.Ql 0x
+prefix.
+.Ss Directives
+.Bl -tag -width indent
+.It Ic PROVIDER Ar name
+Names the provider.
+It must come first, appear once, and match the file name:
+.Ar name Ns Pa _eventlog_schema.src .
+Generated symbols are prefixed with
+.Ar NAME Ns Dv _EVENTLOG_ .
+.It Ic KEYWORD Ar name value
+Declares a keyword that sessions can enable.
+A hexadecimal
+.Ar value
+is the keyword's bit mask.
+A decimal
+.Ar value
+below 16 is a bit position, so 1 is 0x0001 and 4 is 0x0008;
+16 and above is a mask.
+.It Ic ENUM Ar name Ar value : Ns Ar NAME ...
+Names the values of a field annotated
+.Cm enum_ Ns Ar name .
+Each value becomes the constant
+.Ar PROVIDER Ns Dv _EVENTLOG_ Ns Ar NAME Ns _ Ns Ar VALUE .
+.It Ic FLAG Ar name Ar bit : Ns Ar NAME ...
+Names the bits of a field annotated
+.Cm flag_ Ns Ar name .
+Each bit becomes the constant
+.Ar PROVIDER Ns Dv _EVENTLOG_FLAG_ Ns Ar NAME .
+.It Ic STRUCT Ar name field ...
+Declares an event payload.
+Each
+.Ar field
+is one of
+.Bl -tag -width indent
+.It Ar name : Ns Ar type Ns Op : Ns Ar annotation
+A scalar field.
+.It Ar name : Ns Cm char Ns Bq Ar N
+A NUL-terminated string of at most
+.Ar N
+\- 1 characters.
+.It Ar name : Ns Ar type Ns Bq Ar count : Ns Ar max
+A variable-length array of up to
+.Ar max
+elements, whose length is held in the earlier unsigned field
+.Ar count .
+It must be the last field.
+Its elements follow the fixed part of the payload, and the header defines
+an accessor function that copies them out.
+.El
+.Pp
+.Ar type
+is one of
+.Vt int8_t ,
+.Vt int16_t ,
+.Vt int32_t ,
+.Vt int64_t ,
+.Vt uint8_t ,
+.Vt uint16_t ,
+.Vt uint32_t ,
+.Vt uint64_t ,
+.Vt char ,
+.Vt u_char ,
+.Vt short ,
+.Vt u_short ,
+.Vt int ,
+.Vt u_int ,
+.Vt long ,
+.Vt u_long ,
+.Vt size_t ,
+.Vt lwpid_t ,
+.Vt intptr_t ,
+.Vt uintptr_t ,
+.Vt void* ,
+.Vt in_addr_t
+or
+.Vt in6_addr_t .
+An
+.Ar annotation
+tells decoders how to print the field:
+.Cm hex ,
+.Cm ntohs
+.Pq network byte order port ,
+.Cm enum_ Ns Ar name
+or
+.Cm flag_ Ns Ar name .
+.It Ic EVENT Ar name id level keywords struct format
+Declares an event.
+.Ar id
+is unique within the provider.
+.Ar level
+is
+.Cm ERROR ,
+.Cm WARN ,
+.Cm INFO ,
+.Cm VERBOSE
+or
+.Cm TRACE .
+.Ar keywords
+is a comma-separated list of declared keywords; the event is logged when
+a session enables any of them.
+.Ar struct
+names the payload, or is
+.Cm NONE
+for an event without one.
+.Ar format
+is a quoted string that decoders print.
+.Ql %1 ,
+.Ql %2
+and so on stand for the payload fields by position, and a
+.Xr printf 3
+conversion such as
+.Ql %u
+takes the next field.
+.It Ic DEPRECATED Ar event ...
+Retires events.
+Their macros still exist but fail to compile, and they are left out of
+the decode blob.
+.El
+.Pp
+The generator adds the
+.Dv SESSION
+keyword
+.Pq 0x80000000
+and the
+.Dv SESSION_CREATE ,
+.Dv SESSION_END
+and
+.Dv DUMP_COMPLETE
+events, at identifiers 0xfffffffe, 0xffffffff and 0xfffffffd, unless the
+schema defines them.
+.Ss Compatibility
+Captures embed the decode blob they were written with, so changing a
+schema must not change how existing events decode.
+Add fields only at the end of a structure, add new events with new
+identifiers, and retire events with
+.Ic DEPRECATED
+rather than deleting them.
+.Pa eventlog_schema_compat.pl ,
+installed next to the generator, checks a change for these rules.
+.Sh FILES
+.Bl -tag -width indent -compact
+.It Pa /usr/share/eventlog/eventlog_gen.awk
+schema compiler
+.It Pa /usr/share/eventlog/eventlog_schema_compat.pl
+schema compatibility checker
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+PROVIDER demo
+
+KEYWORD DATA 0x0001
+
+ENUM state 0:CLOSED 1:OPEN
+
+STRUCT CONN
+    port:uint16_t:ntohs
+    state:uint8_t:enum_state
+    name:char[16]
+STRUCT STACK
+    depth:uint8_t
+    frames:uint64_t[depth:64]
+
+EVENT CONN   0  INFO     DATA  CONN
+    "conn port=%1 state=%2 name=%3"
+EVENT STACK  1  VERBOSE  DATA  STACK
+    "stack depth=%1"
+.Ed
+.Pp
+A producer then logs with
+.Bd -literal -offset indent
+DEMO_EVENTLOG_CONN_LOG(session, port, DEMO_EVENTLOG_STATE_OPEN, name);
+.Ed
+.Sh DIAGNOSTICS
+The generator exits non-zero and writes no header if the schema has an
+error, reporting the file and, where it applies, the line.
+.Sh SEE ALSO
+.Xr awk 1 ,
+.Xr elog 1 ,
+.Xr eventlog_user 3 ,
+.Xr elog 5 ,
+.Xr eventlog 9
