@@ -3935,6 +3935,7 @@ kern/kern_eventlog.c		standard
 kern/kern_eventlog_dev.c	standard
 kern/kern_eventlog_ring.c	standard
 kern/kern_eventlog_user.c	standard
+kern/kern_symbols_eventlog.c	standard
 kern/kern_exec.c		standard
 kern/kern_exit.c		standard
 kern/kern_fail.c		standard
