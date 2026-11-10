@@ -166,6 +166,11 @@ CFLAGS.pdwait+=		-I${SRCTOP}/tests
 CFLAGS.procdesc+=	-I${SRCTOP}/tests
 CFLAGS.ptrace_test+=	-I${SRCTOP}/tests
 
+ATF_TESTS_PYTEST+=	kern_eventlog_test.py
+ATF_TESTS_SH+=		eventlog_gen_test
+${PACKAGE}FILES+=	demo_eventlog.h.out demo_eventlog_schema.src eventlog_gen.awk
+.PATH:			${SRCTOP}/include/eventlog
+
 WARNS?=	3
 
 TESTS_SUBDIRS+=	acct
