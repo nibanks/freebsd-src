@@ -1,0 +1,43 @@
+/*
+ * Exercises every eventlog_gen.awk feature.  eventlog_gen_test checks
+ * that the generated header matches demo_eventlog.h.out.
+ */
+VERSION 2
+PROVIDER demo
+
+KEYWORD DATA  0x0001
+KEYWORD META  0x0002
+KEYWORD BULK  0x0020
+KEYWORD DEBUG 0x0100
+
+ENUM state 0:CLOSED 1:OPEN
+FLAG flags
+    0x01:SYN
+    0x02:ACK
+
+STRUCT HDR
+    seq:uint32_t:hex
+    port:uint16_t:ntohs
+    state:uint8_t:enum_state
+    flags:uint16_t:flag_flags
+STRUCT ADDR
+    src:in_addr_t
+    dst:in6_addr_t
+STRUCT NAMED
+    id:uint64_t
+    name:char[16]
+STRUCT STACK
+    tid:int32_t
+    depth:uint8_t
+    frames:uint64_t[depth:64]
+STRUCT OLD
+    x:uint32_t
+
+EVENT HDR    0  INFO     DATA       HDR    "hdr seq=%1 state=%3"
+EVENT ADDR   1  VERBOSE  DATA,META  ADDR
+    "addr %1 -> %2"
+EVENT NAMED  2  WARN     META       NAMED  "named %2"
+EVENT STACK  3  TRACE    BULK       STACK  "stack depth=%2"
+EVENT PING   4  ERROR    DEBUG      NONE   "ping"
+EVENT OLD    5  INFO     DATA       OLD    "old %1"
+DEPRECATED OLD
