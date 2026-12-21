@@ -91,19 +91,23 @@ pmc_save_user_callchain(uintptr_t *cc, int nframes, struct trapframe *tf)
 	if (!PMC_IN_USERSPACE(pc))
 		return (n);
 
-	if (copyin((void *) pc, &instr, sizeof(instr)) != 0)
+	if (fp < PAGE_SIZE || (fp & (sizeof(uintptr_t) - 1)) != 0 ||
+	    !PMC_IN_USERSPACE(fp))
+		return (n);
+
+	if (copyin_nofault((void *) pc, &instr, sizeof(instr)) != 0)
 		return (n);
 
 	if (PMC_AT_FUNCTION_PROLOGUE_PUSH_BP(instr) ||
 	    PMC_AT_FUNCTION_EPILOGUE_RET(instr)) { /* ret */
-		if (copyin((void *) sp, &pc, sizeof(pc)) != 0)
+		if (copyin_nofault((void *) sp, &pc, sizeof(pc)) != 0)
 			return (n);
 	} else if (PMC_AT_FUNCTION_PROLOGUE_MOV_SP_BP(instr)) {
 		sp += sizeof(uintptr_t);
-		if (copyin((void *) sp, &pc, sizeof(pc)) != 0)
+		if (copyin_nofault((void *) sp, &pc, sizeof(pc)) != 0)
 			return (n);
-	} else if (copyin((void *) r, &pc, sizeof(pc)) != 0 ||
-	    copyin((void *) fp, &fp, sizeof(fp)) != 0)
+	} else if (copyin_nofault((void *) r, &pc, sizeof(pc)) != 0 ||
+	    copyin_nofault((void *) fp, &fp, sizeof(fp)) != 0)
 		return (n);
 
 	for (; n < nframes;) {
@@ -119,8 +123,8 @@ pmc_save_user_callchain(uintptr_t *cc, int nframes, struct trapframe *tf)
 		r = fp + sizeof(uintptr_t); /* address of return address */
 		oldfp = fp;
 
-		if (copyin((void *) r, &pc, sizeof(pc)) != 0 ||
-		    copyin((void *) fp, &fp, sizeof(fp)) != 0)
+		if (copyin_nofault((void *) r, &pc, sizeof(pc)) != 0 ||
+		    copyin_nofault((void *) fp, &fp, sizeof(fp)) != 0)
 			break;
 	}
 

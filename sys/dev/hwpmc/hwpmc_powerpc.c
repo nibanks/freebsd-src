@@ -595,6 +595,7 @@ pmc_save_user_callchain(uintptr_t *cc, int maxsamples,
     struct trapframe *tf)
 {
 	uintptr_t *osp, *sp;
+	uint32_t v32;
 	int frames = 0;
 
 	cc[frames++] = PMC_TRAPFRAME_TO_PC(tf);
@@ -608,15 +609,26 @@ pmc_save_user_callchain(uintptr_t *cc, int maxsamples,
 #ifdef __powerpc64__
 		/* Check if 32-bit mode. */
 		if (!(tf->srr1 & PSL_SF)) {
-			cc[frames] = fuword32((uint32_t *)sp + 1);
-			sp = (uintptr_t *)(uintptr_t)fuword32(sp);
+			if (copyin_nofault((uint32_t *)sp + 1, &v32,
+			    sizeof(v32)) != 0)
+				break;
+			cc[frames] = v32;
+			if (copyin_nofault(sp, &v32, sizeof(v32)) != 0)
+				break;
+			sp = (uintptr_t *)(uintptr_t)v32;
 		} else {
-			cc[frames] = fuword(sp + 2);
-			sp = (uintptr_t *)fuword(sp);
+			if (copyin_nofault(sp + 2, &cc[frames],
+			    sizeof(cc[frames])) != 0 ||
+			    copyin_nofault(sp, &sp, sizeof(sp)) != 0)
+				break;
 		}
 #else
-		cc[frames] = fuword32((uint32_t *)sp + 1);
-		sp = (uintptr_t *)fuword32(sp);
+		if (copyin_nofault((uint32_t *)sp + 1, &v32, sizeof(v32)) != 0)
+			break;
+		cc[frames] = v32;
+		if (copyin_nofault(sp, &v32, sizeof(v32)) != 0)
+			break;
+		sp = (uintptr_t *)(uintptr_t)v32;
 #endif
 	}
 

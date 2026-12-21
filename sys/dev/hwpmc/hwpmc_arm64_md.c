@@ -109,7 +109,7 @@ pmc_save_user_callchain(uintptr_t *cc, int maxsamples,
 	for (count = 1; count < maxsamples; count++) {
 		/* Use saved lr as pc. */
 		r = fp + sizeof(uintptr_t);
-		if (copyin((void *)r, &pc, sizeof(pc)) != 0)
+		if (copyin_nofault((void *)r, &pc, sizeof(pc)) != 0)
 			break;
 		if (!PMC_IN_USERSPACE(pc))
 			break;
@@ -119,7 +119,7 @@ pmc_save_user_callchain(uintptr_t *cc, int maxsamples,
 		/* Switch to next frame up */
 		oldfp = fp;
 		r = fp;
-		if (copyin((void *)r, &fp, sizeof(fp)) != 0)
+		if (copyin_nofault((void *)r, &fp, sizeof(fp)) != 0)
 			break;
 		if (fp < oldfp || !PMC_IN_USERSPACE(fp))
 			break;
